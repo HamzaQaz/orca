@@ -15,6 +15,8 @@ export function useMobileSessionTerminalWebview(scope: MobileSessionTerminalWebv
   const {
     markdownDocs,
     fileDocs,
+    orphanedMarkdownTabIds,
+    orphanedMarkdownTabIdsRef,
     terminalGestureInputBucketsRef,
     terminalGestureInputQueuesRef,
     terminalGestureInputInFlightRef,
@@ -234,11 +236,20 @@ export function useMobileSessionTerminalWebview(scope: MobileSessionTerminalWebv
     if (activeSessionTab?.type !== 'markdown') {
       return
     }
+    if (orphanedMarkdownTabIdsRef?.current.has(activeSessionTab.id)) {
+      return
+    }
     const doc = markdownDocs.get(activeSessionTab.id)
     if (!doc) {
       void readMarkdownTab(activeSessionTab)
     }
-  }, [activeSessionTab, markdownDocs, readMarkdownTab])
+  }, [
+    activeSessionTab,
+    markdownDocs,
+    orphanedMarkdownTabIds,
+    orphanedMarkdownTabIdsRef,
+    readMarkdownTab
+  ])
 
   useEffect(() => {
     if (activeSessionTab?.type !== 'file') {
