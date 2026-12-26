@@ -185,11 +185,16 @@ export async function markdownToDocText(markdown: string): Promise<MarkdownText>
     } else if (item) {
       // Nesting goes in as leading tabs, which Docs turns into list levels.
       const level = Math.floor((item[1] ?? '').replace(/\t/g, '  ').length / 2)
-      push(`${'\t'.repeat(level)}${item[3] ?? ''}`, {
+      push(`${'\t'.repeat(level)}${(item[3] ?? '').trimEnd()}`, {
         list: /\d/.test(item[2] ?? '') ? 'numbered' : 'bullet'
       })
-      open = false
-    } else if (open && !trimmed.startsWith('|')) {
+      open = true
+    } else if (
+      open &&
+      !trimmed.startsWith('|') &&
+      // A quote starts its own block after a list item.
+      !(trimmed.startsWith('>') && paragraphs.at(-1)?.list)
+    ) {
       if (hardBreak === 'backslash') {
         out[out.length - 1] = out.at(-1)!.slice(0, -1)
         length -= 1

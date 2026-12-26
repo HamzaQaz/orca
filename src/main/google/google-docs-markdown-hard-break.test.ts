@@ -61,3 +61,10 @@ it('keeps explicit line breaks inside a Docs paragraph and styles the inserted t
     ).text
   ).toBe('literal\\ next\nending\\\nTitle\nraw  \npath\\')
 })
+
+it('keeps a list item wrapped over two lines in one list', async () => {
+  const markdown = '1. Install and\n   sign in.\n2. Run  \n   setup.\n> Quote'
+  const { text, paragraphs } = await markdownToDocText(markdown)
+  expect(text).toBe('Install and sign in.\nRun\vsetup.\nQuote')
+  expect(paragraphs.map((paragraph) => paragraph.list)).toEqual(['numbered', 'numbered', undefined])
+})
