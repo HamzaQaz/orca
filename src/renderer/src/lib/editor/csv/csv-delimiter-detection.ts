@@ -25,6 +25,9 @@ export function detectCsvDelimiter(
   const semicolons = countDelimiterOutsideQuotes(firstRecord, ';')
   const commas = countDelimiterOutsideQuotes(firstRecord, ',')
   const truncated = options.truncated || text.length > CSV_DELIMITER_SNIFF_SCAN_CODE_UNITS
+  if (tabs === 0 && semicolons === 0) {
+    return pickBelowTitleLines(text, truncated)
+  }
   const existingCount = Math.max(tabs, commas)
   if (semicolons === 0 || semicolons < existingCount) {
     const { delimiter, records } = pickCommaOrTab(text, firstRecord, commas, tabs, truncated)
@@ -64,6 +67,25 @@ export function detectCsvDelimiter(
     return existingDelimiter
   }
   return ';'
+}
+
+// Exports can start with lines such as `Sales report 2026` above a semicolon or tab table.
+function pickBelowTitleLines(text: string, truncated: boolean): string {
+  const tableDelimiter = ['\t', ';'].find((delimiter) => {
+    const records = sampleCsvDelimiterCounts(text, delimiter, truncated)
+    const start = records.findIndex((record) => record.delimiters > 0)
+    const table = records.slice(start)
+    // `Tags` above `a;b` and `c;d` is one column of lists, so ask for three columns.
+    if (start < 1 || !hasConsistentCsvColumns(table) || table[0].delimiters < 2) {
+      return false
+    }
+    // A comma in every row means a comma table.
+    const commas = sampleCsvDelimiterCounts(text, ',', truncated, {
+      semicolonOpensField: delimiter === ';'
+    }).slice(start)
+    return commas.some((record) => record.delimiters === 0)
+  })
+  return tableDelimiter ?? ','
 }
 
 type CommaOrTabPick = { delimiter: string; records?: CsvSniffRecord[] }

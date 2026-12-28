@@ -78,3 +78,13 @@ it.each([
 ])('weighs a header semicolon minority against %s', (_case, source, expected) => {
   expect(detectCsvDelimiter('data.csv', source)).toBe(expected)
 })
+
+it.each([
+  ['a semicolon table', 'Sales report 2026\n\nItem;Qty;Price\nTea;2;1,50\nMilk;1;2,75\n', ';'],
+  ['a tab table', 'Sales, March 2026\nItem\tQty\tPrice\nTea\t2\t1.50\n', '\t'],
+  ['a comma table', 'Sales report 2026\nItem,Sizes\nTea,S;M;L\nMilk,M;L;XL\n', ','],
+  ['a comma table with a short row', 'Name,Tags,Notes\nTea,a;b;c,hot\nMilk,d;e;f\n', ','],
+  ['one column of lists', 'Tags\nred;blue\ngreen;red\n', ',']
+])('reads %s below a line without its separator', (_case, source, expected) => {
+  expect(detectCsvDelimiter('report.csv', source)).toBe(expected)
+})
