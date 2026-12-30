@@ -3,6 +3,7 @@ import { mergeDescriptionEdit } from '../work-items/description-merge'
 import { updateIssueBySlug } from './mutations'
 import { updatePullRequestBySlug } from './pull-request-mutation'
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
+import { updatePRDetails } from '../client/update/pr-details'
 
 vi.mock('../../git/command-runner/hosted-cli/gh-exec-file', () => ({
   ghExecFileAsync: vi.fn()
@@ -28,6 +29,20 @@ it.each([
   const both = '- [x] cart\n- [ ] total twice\n\nCause (ana): rounding.'
   expect(onGitHub).toBe(both)
   expect(result).toMatchObject({ ok: true, body: both })
+})
+
+it('keeps what others wrote on a pull request that the phone saves', async () => {
+  let onGitHub = '- [x] cart\r\n- [ ] total\r\n\r\nCause (ana): rounding.\r\n'
+  vi.mocked(ghExecFileAsync).mockImplementation(async (args, options) => {
+    if (args.includes('PATCH')) {
+      onGitHub = JSON.parse(String(options?.stdin)).body
+    }
+    return { stdout: JSON.stringify({ body: onGitHub }), stderr: '' }
+  })
+  const updates = { baseBody: '- [ ] cart\n- [ ] total', body: '- [ ] cart\n- [ ] total twice' }
+  const prRepo = { owner: 'acme', repo: 'project', host: 'github.com' }
+  expect(await updatePRDetails('/repo', 7, updates, null, prRepo)).toEqual({ ok: true })
+  expect(onGitHub).toBe('- [x] cart\n- [ ] total twice\n\nCause (ana): rounding.')
 })
 
 it('keeps adjacent checklist updates on both sides of a locally edited line', async () => {

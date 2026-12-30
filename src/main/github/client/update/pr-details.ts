@@ -9,6 +9,11 @@ import {
 } from '../../repositories/github-api-repository'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '#shared/github/repositories/repository-identity'
 import { codeHostFailure, classifiedFailure } from '#shared/source-control/code-host-failure-copy'
+import type {
+  GitHubDescriptionEdit,
+  GitHubDescriptionNotSaved
+} from '#shared/work-items/issue-mutation-types'
+import { DESCRIPTION_NOT_SAVED, mergeDescriptionEdit } from '../../work-items/description-merge'
 
 async function patchPullRequest(
   repository: GitHubApiRepository,
@@ -67,11 +72,11 @@ export async function updatePRTitle(
 export async function updatePRDetails(
   repoPath: string,
   prNumber: number,
-  updates: { title?: string; body?: string },
+  updates: { title?: string; body?: string } & GitHubDescriptionEdit,
   connectionId?: string | null,
   prRepo?: GitHubApiRepository | null,
   localGitOptions: LocalGitExecOptions = {}
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | ({ ok: false; error: string } & GitHubDescriptionNotSaved)> {
   const { ownerRepo, ghOptions } = await resolveGitHubRepoExecution(
     repoPath,
     prRepo,
@@ -97,14 +102,31 @@ export async function updatePRDetails(
     return { ok: true }
   }
 
+  const { body, baseBody, unconfirmedBodies } = updates
+  let bodySent = false
   await acquire()
   try {
+    if (body !== undefined && baseBody !== undefined) {
+      const { stdout } = await ghExecFileAsync(
+        ['api', `repos/${ownerRepo.owner}/${ownerRepo.repo}/pulls/${prNumber}`],
+        ghOptions
+      )
+      const current: { body?: string | null } = JSON.parse(stdout)
+      const edit = { body, baseBody, unconfirmedBodies }
+      const merged = await mergeDescriptionEdit(edit, current.body ?? '')
+      if (merged === null) {
+        return { ok: false, error: DESCRIPTION_NOT_SAVED, bodyNotSent: true }
+      }
+      payload.body = merged
+    }
+    bodySent = body !== undefined
     await patchPullRequest(ownerRepo, prNumber, payload, ghOptions)
     return { ok: true }
   } catch (err) {
     const message =
       err instanceof Error ? err.message : typeof err === 'string' ? err : 'Unknown error'
-    return classifiedFailure(classifyPullRequestUpdateError(message))
+    const failure = classifiedFailure(classifyPullRequestUpdateError(message))
+    return body === undefined || bodySent ? failure : { ...failure, bodyNotSent: true }
   } finally {
     invalidateReviewLookupsAfterPRMutation(repoPath, connectionId)
     release()
