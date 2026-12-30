@@ -1,3 +1,4 @@
+import { existsSync, renameSync } from 'node:fs'
 import { chmod, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -434,4 +435,29 @@ it('lets a cached archived fork reclaim released Codex usage before a newly disc
       { sessionId: original, totalTokens: 100 }
     ])
   }
+})
+
+it('keeps original Codex usage dates when the original is archived during a scan', async () => {
+  const original = '00000000-0000-4000-8000-0000000000d1'
+  const fork = '00000000-0000-4000-8000-0000000000d2'
+  const originalName = `rollout-2026-11-06T12-00-00-${original}.jsonl`
+  const saveRollout = (name: string, rows: object[]) =>
+    saveSession(['.codex', 'sessions', '2026', '11', '06', name], rows)
+  await saveRollout(originalName, [meta(original), ...turn('2026-11-06', 'shared', 100)])
+  await saveRollout(`rollout-2026-11-07T12-00-00-${fork}.jsonl`, [
+    meta(fork),
+    ...turn('2026-11-07', 'shared', 100),
+    ...turn('2026-11-07', 'new', 160)
+  ])
+  await mkdir(join(root, '.codex', 'archived_sessions'), { recursive: true })
+  const listed = join(root, '.codex', 'sessions', '2026', '11', '06', originalName)
+  const scan = await scanCodexUsageFiles(worktrees, [], () => {
+    if (existsSync(listed)) {
+      renameSync(listed, join(root, '.codex', 'archived_sessions', originalName))
+    }
+  })
+  expect(scan.dailyAggregates.filter((row) => /^2026-11-0[67]$/.test(row.day))).toMatchObject([
+    { day: '2026-11-06', totalTokens: 100 },
+    { day: '2026-11-07', totalTokens: 60 }
+  ])
 })
