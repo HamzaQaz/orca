@@ -6,7 +6,7 @@ import type { GitHubPrMutationStatus } from './github-pr-mutation-reply-schema'
 
 export type GitHubPrMutationOutcome =
   | { ok: true; commentId?: number }
-  | { ok: false; error: string }
+  | { ok: false; error: string; bodyNotSent?: boolean }
 
 function requestFailedFallback(method: string): string {
   return translate('session.githubPrRpc.requestFailed', 'Request failed: {{method}}', { method })
@@ -63,7 +63,11 @@ export async function settleGithubPrMutation(
   if (status.ok === true) {
     return { ok: true, commentId: status.commentId }
   }
-  return { ok: false, error: extractMutationError(status.error, method) }
+  return {
+    ok: false,
+    error: extractMutationError(status.error, method),
+    bodyNotSent: status.bodyNotSent
+  }
 }
 
 // Boolean-confirmation methods retain the legacy fallback for empty transport/refusal messages.
