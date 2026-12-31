@@ -5,8 +5,15 @@ type MonarchRule = Monaco.languages.IMonarchLanguageRule
 
 // Monaco colors only a heredoc's opener, so an apostrophe in its body opens a string that runs on past the end.
 // After an opener that may be a bit shift or quoted text, Monaco's own rules apply until its delimiter.
-function withShellHeredocs(language: MonarchLanguage): MonarchLanguage {
-  const { root, heredoc, parameterBodyParen } = language.tokenizer
+function withShellHeredocsAndEscapes(language: MonarchLanguage): MonarchLanguage {
+  const {
+    root,
+    heredoc,
+    parameterBodyParen,
+    parameterBodyQuote,
+    parameterBodyDoubleQuote,
+    strings
+  } = language.tokenizer
   const text = 'string.heredoc'
   const delimiter = 'string.heredoc.delimiter'
   const uncertainOpener = /(?=<<-?\s*["'\\]?([\w-]+))/
@@ -69,7 +76,14 @@ function withShellHeredocs(language: MonarchLanguage): MonarchLanguage {
       ],
       dblStringBody: [
         [/"/, 'string', '@pop'],
-        [/[^"]+/, 'string']
+        [/(?:[^"\\]|\\.?)+/, 'string']
+      ],
+      // Monaco reads the quote in `\'` and `\"` as a real one, so a string starts or ends there.
+      strings: [[/\\./, ''], ...strings],
+      parameterBodyQuote: [[/(?:[^#:%*@\-!_'\\]|\\.)+/, 'variable'], ...parameterBodyQuote],
+      parameterBodyDoubleQuote: [
+        [/(?:[^#:%*@\-!_"\\]|\\.)+/, 'variable'],
+        ...parameterBodyDoubleQuote
       ],
       stockHeredoc: heredoc,
       // In another language's Justfile recipe, `<<` is a shift or an append. An unindented line ends the recipe.
@@ -99,7 +113,7 @@ export function registerShellLanguage(monaco: Pick<typeof Monaco, 'languages'>):
   monaco.languages.registerTokensProviderFactory('shell', {
     create: async () => {
       const { language } = await import('monaco-editor/esm/vs/basic-languages/shell/shell.js')
-      return withShellHeredocs(language)
+      return withShellHeredocsAndEscapes(language)
     }
   })
 }
