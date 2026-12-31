@@ -5,7 +5,7 @@ import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-co
 import { GoogleIcon } from '@/components/icons/GoogleIcon'
 import { BotAppBrandLogo } from '../apps/BotAppBrandLogo'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import type { Bot } from '../../../../../shared/bot-types'
+import type { Bot } from '#shared/bot-types'
 import { BotConnectorDetails, BotConnectorRowFrame } from '../connectors/BotConnectorRow'
 import type { BotConnectorTitle } from '../connectors/bot-connector-titles'
 import { botErrorMessage } from '../core/bot-presentation'
@@ -14,7 +14,7 @@ import {
   stopGoogleSetup,
   useGoogleSetupRun
 } from './setup-cards/google-setup-run-store'
-import { googleSetupRunActive } from '../../../../../shared/google/google-setup-run'
+import { googleSetupRunActive } from '#shared/google/google-setup-run'
 import { botTarget } from '@/lib/bot-hosts'
 import { googleServiceLabel } from './google-copy'
 import { useBotHostLabel } from '../hosts/use-bot-host-label'
@@ -22,11 +22,8 @@ import { useGoogleHost } from './google-connect-client'
 import { setBotGoogle } from './set-bot-google'
 import { Button } from '@/components/ui/button'
 import { googleSignInChoices } from './google-account-readiness'
-import {
-  botGoogleConnectState,
-  botGoogleSettingUp
-} from '../../../../../shared/google/google-bot-connect-state'
-import type { GoogleAccountView } from '../../../../../shared/google/google-connect-types'
+import { botGoogleConnectState, botGoogleSettingUp } from '#shared/google/google-bot-connect-state'
+import type { GoogleAccountView } from '#shared/google/google-connect-types'
 import { STATUS_DOT_CLASSES } from '../connectors/bot-connector-row-parts'
 import { GoogleAccountsPopover } from './GoogleAccountsChoice'
 import { GoogleSignInWaiting } from './GoogleSignInWaiting'
@@ -54,10 +51,29 @@ export function BotGoogleCard({
   const signIn = useGoogleSignIn(botTarget(bot))
   const setupRun = useGoogleSetupRun(bot)
   const [choosing, setChoosing] = useState(false)
-  if (view.status !== 'ready' || bot.google !== true) {
+  const viewer = bot.shareViewer
+  if (bot.google !== true) {
     return null
   }
-  const isTeammate = Boolean(bot.shareViewer)
+  if (view.status === 'loading') {
+    return (
+      <BotConnectorRowFrame
+        icon={null}
+        logo={<BotAppBrandLogo app={{ id: 'google', Icon: GoogleIcon }} />}
+        name={title ?? 'Google'}
+        description={'\u00A0'}
+        status={null}
+        checking
+        defaultOpen={defaultOpen}
+        actions={{}}
+      >
+        {null}
+      </BotConnectorRowFrame>
+    )
+  }
+  if (view.status !== 'ready') {
+    return null
+  }
   // The accounts on this computer the bot may use; a signed-out one stays chosen.
   const state = botGoogleConnectState(bot, view.google)
   const { accounts } = state
@@ -129,7 +145,7 @@ export function BotGoogleCard({
         settingUp ? { label: t('bots.google.bot.settingUp', 'Setting up'), tone: 'neutral' } : null
       }
       fix={
-        isTeammate || settingUp
+        settingUp
           ? null
           : !connected
             ? { label: t('bots.google.connect', 'Connect Google'), onClick: setUp }
@@ -144,28 +160,24 @@ export function BotGoogleCard({
                 }
               : null
       }
-      actions={
-        isTeammate
-          ? {}
-          : {
-              ...(connected
-                ? {
-                    accounts: {
-                      label: t('bots.google.bot.chooseAccounts', 'Choose accounts…'),
-                      // After the menu has closed, so its focus return can't close the popover.
-                      onClick: () => requestAnimationFrame(() => setChoosing(true))
-                    }
-                  }
-                : {}),
-              ...(googleSetupRunActive(setupRun)
-                ? { stop: { label: t('bots.googleSetup.stop', 'Stop setup'), onClick: stop } }
-                : {}),
-              remove: {
-                label: t('bots.google.bot.remove', 'Remove Google…'),
-                onSelect: () => void remove()
+      actions={{
+        ...(connected
+          ? {
+              accounts: {
+                label: t('bots.google.bot.chooseAccounts', 'Choose accounts…'),
+                // After the menu has closed, so its focus return can't close the popover.
+                onClick: () => requestAnimationFrame(() => setChoosing(true))
               }
             }
-      }
+          : {}),
+        ...(googleSetupRunActive(setupRun)
+          ? { stop: { label: t('bots.googleSetup.stop', 'Stop setup'), onClick: stop } }
+          : {}),
+        remove: {
+          label: t('bots.google.bot.remove', 'Remove Google…'),
+          onSelect: () => void remove()
+        }
+      }}
       menuPopover={{
         open: choosing,
         onOpenChange: setChoosing,
@@ -201,18 +213,14 @@ export function BotGoogleCard({
                         <span className="flex items-center gap-1.5 text-muted-foreground">
                           <span className={STATUS_DOT_CLASSES.attention} aria-hidden />
                           {t('bots.google.row.signedOut', 'Signed out by Google')}
-                          {!isTeammate ? (
-                            <>
-                              {' · '}
-                              <Button
-                                variant="link"
-                                size="inlineText"
-                                onClick={() => reconnect(account)}
-                              >
-                                {t('bots.google.reconnect', 'Reconnect')}
-                              </Button>
-                            </>
-                          ) : null}
+                          {' · '}
+                          <Button
+                            variant="link"
+                            size="inlineText"
+                            onClick={() => reconnect(account)}
+                          >
+                            {t('bots.google.reconnect', 'Reconnect')}
+                          </Button>
                         </span>
                       ) : null}
                     </span>
@@ -229,11 +237,18 @@ export function BotGoogleCard({
           },
           {
             label: t('bots.google.bot.who', 'Who can use it'),
-            value: t(
-              'bots.google.bot.whoNote',
-              'Anyone who can ask {{name}} can have it read and send your email, calendar and files.',
-              { name: bot.name }
-            )
+            value:
+              viewer?.role === 'member' && viewer.ownerName
+                ? t(
+                    'bots.google.bot.whoNoteOwner',
+                    'Anyone who can ask {{name}} can have it read and send {{owner}}’s email, calendar and files.',
+                    { name: bot.name, owner: viewer.ownerName }
+                  )
+                : t(
+                    'bots.google.bot.whoNote',
+                    'Anyone who can ask {{name}} can have it read and send your email, calendar and files.',
+                    { name: bot.name }
+                  )
           }
         ]}
       />

@@ -18,15 +18,15 @@ import {
 } from '../bots/connectors/bot-connectors'
 import { ConnectorPageBrowserPicker } from '../bots/connectors/ConnectorPageBrowserPicker'
 import { useConnectorSetup } from '../bots/connectors/ConnectorSetupDialogs'
-import { botLinearWorkspaces, botSlackApps, type Bot } from '../../../../shared/bot-types'
+import { botLinearWorkspaces, botSlackApps, type Bot } from '#shared/bot-types'
 import {
   connectorOfferWorkspace,
   isLinkedConnectorOfferConnected,
   type ConnectorOffer,
   type ConnectorOfferSource,
   type LinkedOfferSource
-} from '../../../../shared/bots/connectors/bot-connector-offer'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+} from '#shared/bots/connectors/bot-connector-offer'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import {
   NativeChatCardActions,
   NativeChatCardFrame,
@@ -171,10 +171,8 @@ function OfferCard({
       />
     </div>
   )
-  // Linear, GitHub, and Google sign in as the owner.
-  const ownerOnly =
-    bot.shareViewer &&
-    (offer.source === 'linear' || offer.source === 'github' || offer.source === 'google')
+  // Linear and GitHub sign in as the owner.
+  const ownerOnly = bot.shareViewer && (offer.source === 'linear' || offer.source === 'github')
   const footer = ownerOnly ? (
     connected ? undefined : (
       <NativeChatOfferActions offer={answering} />
